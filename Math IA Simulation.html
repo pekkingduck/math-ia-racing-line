@@ -1,0 +1,1326 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Racing Line Calculator</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      color: #14233b;
+      background: #f2f5fa;
+      --muted: #4d5f76;
+      --border: #d7e0eb;
+      --blue: #174cbf;
+      --panel: #fff;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; }
+    main { width: min(1040px, calc(100% - 32px)); margin: 44px auto; }
+    h1, h2, p { margin: 0; }
+    h1 { font-size: clamp(1.9rem, 4vw, 2.7rem); letter-spacing: -.045em; }
+    h2 { font-size: 1.1rem; letter-spacing: -.02em; }
+    header p { margin-top: 7px; color: var(--muted); line-height: 1.5; }
+    .workspace { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 18px; margin-top: 24px; }
+    .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 8px 24px #233d6610; }
+    .controls, .track { padding: 22px; }
+    .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 18px 0 16px; }
+    label { display: flex; flex-direction: column; gap: 5px; font-size: .83rem; font-weight: 650; }
+    .field-symbol { font-size: .75rem; color: var(--muted); font-weight: 500; }
+    input, select, button { font: inherit; }
+    input, select {
+      width: 100%; padding: 9px 10px; border: 1px solid #aebed3;
+      border-radius: 8px; color: inherit; background: #f8faff; font-variant-numeric: tabular-nums;
+    }
+    button {
+      width: 100%; background: var(--blue); color: white; padding: 11px 14px;
+      border: 0; border-radius: 8px; font-weight: 700; cursor: pointer;
+    }
+    button:hover:not(:disabled) { background: #123b96; }
+    button:disabled { opacity: .65; cursor: default; }
+    :focus-visible { outline: 3px solid #3566cb; outline-offset: 3px; }
+    .status { margin-top: 12px; padding: 10px 12px; border-radius: 8px; font-size: .85rem; line-height: 1.45; background: #edf2fa; color: #334965; }
+    .status[data-state="pass"] { background: #e6f4ed; color: #165839; }
+    .status[data-state="fail"] { background: #fcecea; color: #8c2b24; }
+    .metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 16px 0 0; }
+    .metrics div { padding: 10px; border: 1px solid var(--border); border-radius: 9px; }
+    dt { color: var(--muted); font-size: .76rem; }
+    dd { margin: 4px 0 0; color: #163b86; font-size: 1.3rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    dd[data-state="unavailable"] { color: var(--muted); font-size: .95rem; }
+    .track { display: flex; flex-direction: column; }
+    canvas { display: block; width: 100%; margin: 14px 0 12px; border-radius: 10px; }
+    .model { margin-top: auto; color: var(--muted); font-size: .8rem; line-height: 1.5; }
+    .charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 18px; }
+    .chart { padding: 20px 22px; }
+    .chart canvas { margin: 10px 0 0; }
+    .series-legend { display: flex; flex-wrap: wrap; gap: 7px 16px; margin: 10px 0 0; padding: 0; list-style: none; color: var(--muted); font-size: .78rem; }
+    .series-legend li { display: flex; align-items: center; gap: 6px; }
+    .swatch { width: 21px; border-top: 3px solid #08796d; }
+    .swatch.dashed { border-top: 2px dashed #627289; }
+    .chart-note { margin-top: 8px; color: var(--muted); font-size: .8rem; line-height: 1.45; }
+    .data { margin-top: 18px; }
+    summary { padding: 16px 22px; font-weight: 650; cursor: pointer; }
+    .variable-key { margin: 0 22px 16px; padding: 14px; border: 1px solid var(--border); border-radius: 9px; background: #f6f8fc; }
+    .variable-key h3 { margin: 0 0 10px; font-size: .87rem; }
+    .variable-key dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px 18px; margin: 0; }
+    .variable-key dl div { display: grid; grid-template-columns: 2.25ch 1fr; align-items: baseline; gap: 8px; }
+    .variable-key dt { color: #183c81; font-size: .84rem; font-weight: 700; }
+    .variable-key dd { margin: 0; color: var(--muted); font-size: .81rem; font-weight: 400; line-height: 1.4; white-space: normal; }
+    .table-wrap { overflow-x: auto; padding: 0 22px 18px; }
+    table { border-collapse: collapse; width: 100%; font-size: .82rem; font-variant-numeric: tabular-nums; }
+    th, td { padding: 8px 10px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--border); }
+    th { background: #edf2f9; color: #324660; }
+    tbody tr:nth-child(even) { background: #f6f8fc; }
+    .table-note { padding-top: 10px; color: var(--muted); font-size: .8rem; }
+    .view-nav { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+    .view-nav button, .secondary, .table-tools button { width: auto; }
+    .view-nav button[aria-pressed="false"], .secondary {
+      background: #fff; color: #163b86; box-shadow: inset 0 0 0 1px var(--border);
+    }
+    .view-nav button[aria-pressed="false"]:hover, .secondary:hover:not(:disabled) { background: #eaf1fc; }
+    .analysis-panel, .batch-panel { margin-top: 18px; padding: 20px 22px; }
+    .analysis-panel .metrics { grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); }
+    .analysis-panel dd, .result-card dd { white-space: normal; }
+    .batch-mode { max-width: 245px; margin: 14px 0; }
+    .range-group { min-width: 0; margin: 0; padding: 0; border: 0; }
+    .range-group legend { padding: 0; }
+    .range-row { display: grid; grid-template-columns: minmax(120px, 1.2fr) repeat(3, minmax(0, 1fr)); gap: 10px; align-items: center; margin-top: 10px; }
+    .range-row strong { font-size: .85rem; }
+    .batch-actions, .table-tools { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin-top: 14px; }
+    .batch-actions button { width: auto; }
+    .batch-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
+    .result-card { padding: 14px; border: 1px solid var(--border); border-radius: 9px; }
+    .result-card h3 { margin: 0; font-size: .98rem; }
+    .result-card .metrics { margin: 10px 0; }
+    .result-card dd { font-size: 1rem; }
+    .batch-table { margin-top: 14px; padding: 0; max-height: 580px; overflow: auto; }
+    .batch-table th { position: sticky; top: 0; z-index: 1; }
+    .batch-table td:nth-child(2), .batch-table th:nth-child(2) { text-align: left; }
+    .batch-table .row-action { padding: 4px 8px; }
+    .table-tools label { min-width: 145px; }
+    .pagination { align-items: center; }
+    @media (max-width: 720px) {
+      main { margin: 24px auto; }
+      .workspace, .charts, .variable-key dl { grid-template-columns: minmax(0, 1fr); }
+      .chart { padding-inline: 16px; }
+      .batch-summary { grid-template-columns: minmax(0, 1fr); }
+      .range-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .range-row strong { grid-column: 1 / -1; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Racing Line Calculator</h1>
+      <p>Evaluate Bézier racing lines through a 90° corner.</p>
+    </header>
+    <nav class="view-nav" aria-label="Calculation view" hidden>
+      <button id="single-tab" type="button" aria-pressed="true" aria-controls="single-view">Single line</button>
+      <button id="batch-tab" type="button" aria-pressed="false" aria-controls="batch-view">Batch calculations</button>
+    </nav>
+
+    <div id="single-view">
+    <div class="workspace">
+      <section class="panel controls" aria-labelledby="inputs-title">
+        <h2 id="inputs-title">Line parameters</h2>
+        <form id="parameters">
+          <div class="fields">
+            <label for="e">Starting position <span class="field-symbol">e · 5–17 m</span>
+              <input id="e" name="e" type="number" min="5" max="17" step="any" required value="15">
+            </label>
+            <label for="f">Finishing position <span class="field-symbol">f · 5–17 m</span>
+              <input id="f" name="f" type="number" min="5" max="17" step="any" required value="15">
+            </label>
+            <label for="h1">Start control length <span class="field-symbol">h₁ · 20–60 m</span>
+              <input id="h1" name="h1" type="number" min="20" max="60" step="any" required value="30">
+            </label>
+            <label for="h2">Finish control length <span class="field-symbol">h₂ · 20–60 m</span>
+              <input id="h2" name="h2" type="number" min="20" max="60" step="any" required value="30">
+            </label>
+          </div>
+          <button id="calculate" type="submit" disabled>Calculate time &amp; distance</button>
+        </form>
+        <dl class="metrics" aria-live="polite">
+          <div><dt>Total time</dt><dd id="time">—</dd></div>
+          <div><dt>Line length</dt><dd id="length">—</dd></div>
+        </dl>
+        <p id="status" class="status" role="status">Download this HTML file and open it in a browser to run the calculator.</p>
+      </section>
+
+      <section class="panel track" aria-labelledby="track-title">
+        <h2 id="track-title">Track map</h2>
+        <canvas id="track-map" role="img" aria-label="Plan view of the 90-degree track and calculated racing line. X and Y use the same scale in metres."></canvas>
+        <p class="model">1,001 boundary samples · 50 timing intervals · 150 km/h starting speed</p>
+      </section>
+    </div>
+
+    <section id="line-analysis" class="panel analysis-panel" aria-labelledby="analysis-title" hidden>
+      <h2 id="analysis-title">Line statistics</h2>
+      <dl id="analysis-metrics" class="metrics"></dl>
+      <p class="chart-note">Peak curvature is evaluated across the full curve. Distance d is the arc length s(u) from the starting line. The 50-interval speed model can slightly exceed the full-curve limit between samples.</p>
+      <p id="sampled-peak" class="chart-note"></p>
+    </section>
+
+    <div id="charts" class="charts" hidden>
+      <section class="panel chart" aria-labelledby="arc-title">
+        <h2 id="arc-title">Cumulative arc length</h2>
+        <canvas id="arc-chart" role="img" aria-label="Cumulative arc length in metres against Bézier parameter u."></canvas>
+        <p id="arc-empty" class="chart-note" hidden>Calculate a line to see its arc length.</p>
+      </section>
+      <section class="panel chart" aria-labelledby="speed-title">
+        <h2 id="speed-title">Speed along the line</h2>
+        <canvas id="speed-chart" role="img" aria-label="Modelled speed and dashed curvature-only speed limit in metres per second against cumulative distance."></canvas>
+        <ul id="speed-legend" class="series-legend" aria-label="Speed graph legend">
+          <li><span class="swatch" aria-hidden="true"></span>Modelled speed v</li>
+          <li><span class="swatch dashed" aria-hidden="true"></span>Curvature-only limit C</li>
+        </ul>
+        <p id="speed-note" class="chart-note" hidden></p>
+      </section>
+    </div>
+
+    <details id="data" class="panel data" hidden>
+      <summary>Calculation details</summary>
+      <div class="variable-key">
+        <h3>Variable legend</h3>
+        <dl>
+          <div><dt>i</dt><dd>Sample index, from 0 to 50</dd></div>
+          <div><dt>u</dt><dd>Bézier parameter, from 0 to 1</dd></div>
+          <div><dt>x</dt><dd>Horizontal track coordinate (m)</dd></div>
+          <div><dt>y</dt><dd>Vertical coordinate on the track map (m)</dd></div>
+          <div><dt>s</dt><dd>Cumulative arc length from the start (m)</dd></div>
+          <div><dt>Δs</dt><dd>Arc length to the next sample (m)</dd></div>
+          <div><dt>κ</dt><dd>Curvature at the sample (m⁻¹)</dd></div>
+          <div><dt>C</dt><dd>Local speed limit from curvature alone (m/s)</dd></div>
+          <div><dt>H</dt><dd>Speed limit from the backward braking pass (m/s)</dd></div>
+          <div><dt>v</dt><dd>Modelled speed after both passes (m/s)</dd></div>
+          <div><dt>Δt</dt><dd>Travel time to the next sample (s)</dd></div>
+        </dl>
+      </div>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Sampled calculations">
+        <table aria-label="Values at the 51 calculation points">
+          <thead><tr>
+            <th scope="col">i</th>
+            <th scope="col">u</th>
+            <th scope="col">x (m)</th>
+            <th scope="col">y (m)</th>
+            <th scope="col">s (m)</th>
+            <th scope="col">Δs (m)</th>
+            <th scope="col">κ (m⁻¹)</th>
+            <th scope="col">C (m/s)</th>
+            <th scope="col">H (m/s)</th>
+            <th scope="col">v (m/s)</th>
+            <th scope="col">Δt (s)</th>
+          </tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <p class="table-note">Arc lengths use Simpson’s rule. An ∞ in the speed-limit columns means there is no finite limit at that sample.</p>
+      </div>
+    </details>
+    </div>
+
+    <div id="batch-view" hidden>
+      <section class="panel batch-panel" aria-labelledby="batch-title">
+        <h2 id="batch-title">Batch calculations</h2>
+        <form id="batch-form">
+          <label class="batch-mode" for="batch-mode">Line type
+            <select id="batch-mode">
+              <option value="symmetric">Symmetrical</option>
+              <option value="asymmetric">Asymmetrical</option>
+            </select>
+          </label>
+          <fieldset class="range-group" id="symmetric-ranges"><legend class="field-symbol">Shared positions and control lengths</legend></fieldset>
+          <fieldset class="range-group" id="asymmetric-ranges" hidden disabled><legend class="field-symbol">Independent positions and control lengths</legend></fieldset>
+          <p id="batch-range-note" class="chart-note"></p>
+          <div class="batch-actions">
+            <button id="run-batch" type="submit">Run batch</button>
+            <button id="stop-batch" class="secondary" type="button" hidden>Stop run</button>
+          </div>
+        </form>
+        <p id="batch-status" class="status" role="status"></p>
+        <progress id="batch-progress" aria-label="Batch calculation progress" hidden></progress>
+      </section>
+
+      <section id="batch-summary-panel" class="panel batch-panel" aria-labelledby="batch-summary-title" hidden>
+        <h2 id="batch-summary-title">Batch summary</h2>
+        <p id="batch-comparison" class="chart-note"></p>
+        <div id="batch-summary" class="batch-summary"></div>
+      </section>
+
+      <section id="batch-results" class="panel batch-panel" aria-labelledby="batch-results-title" hidden>
+        <h2 id="batch-results-title">Tested racing lines</h2>
+        <div class="table-tools">
+          <label for="batch-filter">Show
+            <select id="batch-filter"><option value="all">All tested lines</option><option value="feasible">Feasible only</option><option value="rejected">Rejected only</option></select>
+          </label>
+          <label for="batch-sort">Sort by
+            <select id="batch-sort"><option value="order">Test order</option><option value="time">Fastest first</option><option value="distance">Shortest first</option><option value="averageSpeed">Highest average speed</option><option value="peakKappa">Tightest curvature</option></select>
+          </label>
+          <button id="batch-csv" class="secondary" type="button">Export all rows as CSV</button>
+        </div>
+        <div class="table-wrap batch-table" id="batch-scroll" tabindex="0" role="region" aria-label="Batch data table">
+          <table aria-label="Statistics for tested racing lines">
+            <thead id="batch-head"></thead><tbody id="batch-rows"></tbody>
+          </table>
+        </div>
+        <div class="table-tools pagination">
+          <button id="batch-prev" class="secondary" type="button">Previous</button>
+          <span id="batch-page" class="field-symbol" aria-live="polite"></span>
+          <button id="batch-next" class="secondary" type="button">Next</button>
+        </div>
+        <p class="table-note">d is distance from the start. The corner-exit speed is measured at the start of the exit straight, and finish speed at the end. Times and modelled speeds require a feasible line.</p>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    "use strict";
+
+    const track = { straightLength: 30, innerRadius: 5, outerRadius: 17 };
+    const car = {
+      initialSpeed: 150 / 3.6,
+      lateralLimit: 49.05,
+      acceleration: 11.1,
+      braking: 24.6,
+    };
+    const boundaryIntervals = 1000;
+    const timeIntervals = 50;
+
+    // Expand one coordinate of the cubic Bézier into the power basis.
+    function cubic(p0, p1, p2, p3) {
+      return {
+        a: p3 - 3 * p2 + 3 * p1 - p0,
+        b: 3 * (p2 - 2 * p1 + p0),
+        c: 3 * (p1 - p0),
+        d: p0,
+      };
+    }
+
+    function evaluate({ a, b, c, d }, u) {
+      return ((a * u + b) * u + c) * u + d;
+    }
+
+    function derivative({ a, b, c }, u) {
+      return (3 * a * u + 2 * b) * u + c;
+    }
+
+    function secondDerivative({ a, b }, u) {
+      return 6 * a * u + 2 * b;
+    }
+
+    function makeCurve({ e, f, h1, h2 }) {
+      const length = track.straightLength;
+      return {
+        x: cubic(-length, -length + h1, f, f),
+        y: cubic(-e, -e, length - h2, length),
+      };
+    }
+
+    function position(curve, u) {
+      return { x: evaluate(curve.x, u), y: evaluate(curve.y, u) };
+    }
+
+    function onTrack({ x, y }) {
+      const { straightLength: length, innerRadius: inner, outerRadius: outer } = track;
+      // Allow only floating-point roundoff at the inclusive track edges.
+      const tolerance = 1e-10;
+      const between = (value, low, high) => value >= low - tolerance && value <= high + tolerance;
+      const approach = between(x, -length, 0) && between(y, -outer, -inner);
+      const corner = x >= -tolerance && y <= tolerance && between(Math.hypot(x, y), inner, outer);
+      const exit = between(x, inner, outer) && between(y, 0, length);
+      return approach || corner || exit;
+    }
+
+    function firstBoundaryFailure(curve) {
+      for (let i = 0; i <= boundaryIntervals; i++) {
+        const u = i / boundaryIntervals;
+        const point = position(curve, u);
+        if (!onTrack(point)) return { u, ...point };
+      }
+      return null;
+    }
+
+    // x' + y' is quadratic. Its minimum is at an endpoint or an interior vertex.
+    function progressesForward(curve) {
+      const { x, y } = curve;
+      const a = 3 * (x.a + y.a);
+      const b = 2 * (x.b + y.b);
+      const c = x.c + y.c;
+      if (Math.min(c, a + b + c) <= 0) return false;
+      if (a <= 0) return true;
+      const vertex = -b / (2 * a);
+      return vertex <= 0 || vertex >= 1 || (a * vertex + b) * vertex + c > 0;
+    }
+
+    function arcLength(curve, start, end) {
+      const subdivisions = 8;
+      const step = (end - start) / subdivisions;
+      const integrand = u => Math.hypot(derivative(curve.x, u), derivative(curve.y, u));
+      let sum = integrand(start) + integrand(end);
+      for (let i = 1; i < subdivisions; i++) {
+        sum += (i % 2 === 0 ? 2 : 4) * integrand(start + i * step);
+      }
+      return sum * step / 3;
+    }
+
+    function curvature(curve, u) {
+      const dx = derivative(curve.x, u);
+      const dy = derivative(curve.y, u);
+      const ddx = secondDerivative(curve.x, u);
+      const ddy = secondDerivative(curve.y, u);
+      return Math.abs(dx * ddy - dy * ddx) / Math.hypot(dx, dy) ** 3;
+    }
+
+    function measureDistance(curve) {
+      const points = Array.from({ length: timeIntervals + 1 }, (_, i) => {
+        const u = i / timeIntervals;
+        return { u, ...position(curve, u) };
+      });
+
+      let distance = 0;
+      for (let i = 0; i < timeIntervals; i++) {
+        const point = points[i];
+        point.distance = distance;
+        point.ds = arcLength(curve, point.u, points[i + 1].u);
+        distance += point.ds;
+      }
+      points[timeIntervals].distance = distance;
+      return { distance, points };
+    }
+
+    function curvatureCap(kappa) {
+      return kappa === 0 ? Infinity : Math.sqrt(car.lateralLimit / kappa);
+    }
+
+    // The derivative roots partition [0, 1] into monotone pieces. Include
+    // zeros at the partition points as well as roots that change sign.
+    function rootsInUnitInterval(coefficients) {
+      const scale = Math.max(...coefficients.map(Math.abs));
+      if (scale === 0) return [];
+      const polynomial = coefficients.map(coefficient => coefficient / scale);
+      while (polynomial.length > 1 && Math.abs(polynomial.at(-1)) < 1e-14) polynomial.pop();
+      if (polynomial.length === 1) return [];
+      if (polynomial.length === 2) {
+        const root = -polynomial[0] / polynomial[1];
+        return root > 0 && root < 1 ? [root] : [];
+      }
+      const derivative = polynomial.slice(1).map((coefficient, index) => coefficient * (index + 1));
+      const bounds = [0, ...rootsInUnitInterval(derivative), 1];
+      const evaluate = u => polynomial.reduceRight((value, coefficient) => value * u + coefficient, 0);
+      const roots = [];
+      for (let i = 1; i < bounds.length; i++) {
+        const left = bounds[i - 1];
+        const right = bounds[i];
+        const leftValue = evaluate(left);
+        const rightValue = evaluate(right);
+        if (left > 0 && Math.abs(leftValue) < 1e-12) roots.push(left);
+        if (leftValue * rightValue < 0) {
+          roots.push(bisect(evaluate, left, right, leftValue < 0));
+        }
+      }
+      return roots;
+    }
+
+    function bisect(fn, left, right, leftIsNegative) {
+      for (let i = 0; i < 40; i++) {
+        const middle = (left + right) / 2;
+        const value = fn(middle);
+        if (value === 0) return middle;
+        if ((value < 0) === leftIsNegative) left = middle;
+        else right = middle;
+      }
+      return (left + right) / 2;
+    }
+
+    function peakCurvature(curve) {
+      const { x, y } = curve;
+      const dx = [x.c, 2 * x.b, 3 * x.a];
+      const dy = [y.c, 2 * y.b, 3 * y.a];
+      // Curvature is |N| / Q^(3/2), where N = x'y'' - y'x'' and Q = x'^2 + y'^2.
+      const numerator = [
+        dx[0] * dy[1] - dy[0] * dx[1],
+        2 * (dx[0] * dy[2] - dy[0] * dx[2]),
+        dx[1] * dy[2] - dy[1] * dx[2],
+      ];
+      const speedSquared = [0, 0, 0, 0, 0];
+      for (let i = 0; i < 3; i++) {
+        for (let j = 0; j < 3; j++) speedSquared[i + j] += dx[i] * dx[j] + dy[i] * dy[j];
+      }
+      // At a nonzero interior maximum, 2N'Q - 3NQ' = 0.
+      const stationary = [0, 0, 0, 0, 0, 0];
+      for (let i = 0; i < numerator.length; i++) {
+        for (let j = 0; j < speedSquared.length; j++) {
+          if (i + j > 0) stationary[i + j - 1] += (2 * i - 3 * j) * numerator[i] * speedSquared[j];
+        }
+      }
+      let peak = { u: 0, kappa: curvature(curve, 0) };
+      for (const u of [...rootsInUnitInterval(stationary), 1]) {
+        const kappa = curvature(curve, u);
+        if (kappa > peak.kappa) peak = { u, kappa };
+      }
+      return peak;
+    }
+
+    function measureAt(curve, points, u) {
+      const index = Math.min(Math.floor(u * timeIntervals), timeIntervals - 1);
+      const point = points[index];
+      const next = points[index + 1];
+      const ds = u === next.u ? point.ds : arcLength(curve, point.u, u);
+      const distance = point.distance + ds;
+      if (point.speed === undefined) return { distance };
+      // Speed squared is linear in arc length within a constant-acceleration interval.
+      const speed = Math.sqrt(point.speed ** 2 + (next.speed ** 2 - point.speed ** 2) * ds / point.ds);
+      return { distance, speed, dt: 2 * ds / (point.speed + speed), index };
+    }
+
+    function calculateTime(curve, points) {
+      for (const point of points) {
+        point.kappa = curvature(curve, point.u);
+        point.cap = curvatureCap(point.kappa);
+      }
+
+      // Backward pass. H is a speed, so the adjacent point's H is squared.
+      points[timeIntervals].brakingCap = points[timeIntervals].cap;
+      for (let i = timeIntervals - 1; i >= 0; i--) {
+        const point = points[i];
+        const next = points[i + 1];
+        const limit = Math.sqrt(next.brakingCap ** 2 + 2 * car.braking * point.ds);
+        point.brakingCap = Math.min(point.cap, limit);
+      }
+
+      const startLimit = points[0].brakingCap;
+      if (car.initialSpeed > startLimit) return { startLimit };
+
+      // Forward pass and interval times.
+      points[0].speed = car.initialSpeed;
+      let time = 0;
+      for (let i = 0; i < timeIntervals; i++) {
+        const point = points[i];
+        const next = points[i + 1];
+        const reachable = Math.sqrt(point.speed ** 2 + 2 * car.acceleration * point.ds);
+        next.speed = Math.min(next.brakingCap, reachable);
+        point.dt = 2 * point.ds / (point.speed + next.speed);
+        time += point.dt;
+      }
+      return { time, startLimit };
+    }
+
+    function evaluateLine(parameters) {
+      const curve = makeCurve(parameters);
+      const { distance, points } = measureDistance(curve);
+      const failedPoint = firstBoundaryFailure(curve);
+      const forward = progressesForward(curve);
+      const stats = { distance, boundaryFailureU: failedPoint?.u };
+      let reason = failedPoint ? "Boundary" : forward ? "Feasible" : "Forward progress";
+      if (reason === "Feasible") {
+        const { time, startLimit } = calculateTime(curve, points);
+        stats.startLimit = startLimit;
+        if (time === undefined) reason = "Start speed";
+        else {
+          stats.time = time;
+          stats.averageSpeed = distance / time;
+          stats.finishSpeed = points.at(-1).speed;
+          // These are the two joins between the three track regions.
+          const entry = measureAt(curve, points, bisect(u => evaluate(curve.x, u), 0, 1, true));
+          const exit = measureAt(curve, points, bisect(u => evaluate(curve.y, u), 0, 1, true));
+          const timeAt = location => points.slice(0, location.index).reduce((total, point) => total + point.dt, 0) + location.dt;
+          const entryTime = timeAt(entry);
+          const exitTime = timeAt(exit);
+          stats.cornerExitSpeed = exit.speed;
+          stats.approachTime = entryTime;
+          stats.cornerTime = exitTime - entryTime;
+          stats.exitTime = time - exitTime;
+        }
+      }
+      if (forward) {
+        const peak = peakCurvature(curve);
+        const location = measureAt(curve, points, peak.u);
+        stats.peakU = peak.u;
+        stats.peakKappa = peak.kappa;
+        stats.peakDistance = location.distance;
+        stats.afterPeak = distance - location.distance;
+        stats.peakCap = curvatureCap(peak.kappa);
+        stats.speedAtPeak = location.speed;
+      }
+      return { curve, points, failedPoint, reason, stats };
+    }
+
+    const form = document.querySelector("#parameters");
+    const timeOutput = document.querySelector("#time");
+    const lengthOutput = document.querySelector("#length");
+    const status = document.querySelector("#status");
+    const data = document.querySelector("#data");
+    const rows = document.querySelector("#rows");
+    const mapCanvas = document.querySelector("#track-map");
+    const arcCanvas = document.querySelector("#arc-chart");
+    const speedCanvas = document.querySelector("#speed-chart");
+    const arcEmpty = document.querySelector("#arc-empty");
+    const speedLegend = document.querySelector("#speed-legend");
+    const speedNote = document.querySelector("#speed-note");
+    const analysis = document.querySelector("#line-analysis");
+    const analysisMetrics = document.querySelector("#analysis-metrics");
+    const sampledPeak = document.querySelector("#sampled-peak");
+    let displayedCurve = null;
+    let failedPoint = null;
+    let displayedPoints = null;
+
+    function prepareCanvas(canvas, height) {
+      const width = canvas.clientWidth;
+      if (width === 0) return null;
+      const pixelRatio = window.devicePixelRatio || 1;
+      canvas.style.height = height + "px";
+      canvas.width = Math.round(width * pixelRatio);
+      canvas.height = Math.round(height * pixelRatio);
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return null;
+      ctx.scale(pixelRatio, pixelRatio);
+      return { ctx, width, height };
+    }
+
+    function drawAxes(ctx, frame, horizontal, vertical) {
+      const { left, right, top, bottom } = frame;
+      const x = value => left + (value - horizontal.min) / (horizontal.max - horizontal.min) * (right - left);
+      const y = value => bottom - (value - vertical.min) / (vertical.max - vertical.min) * (bottom - top);
+      ctx.lineWidth = 1;
+      ctx.fillStyle = "#435775";
+      ctx.font = "11px system-ui";
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      for (const value of horizontal.ticks) {
+        const position = x(value);
+        ctx.strokeStyle = value === 0 && horizontal.origin ? "#98a9c0" : "#dce5f1";
+        ctx.beginPath();
+        ctx.moveTo(position, top);
+        ctx.lineTo(position, bottom + 4);
+        ctx.stroke();
+        ctx.fillText(value, position, bottom + 7);
+      }
+
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      for (const value of vertical.ticks) {
+        const position = y(value);
+        ctx.strokeStyle = value === 0 && vertical.origin ? "#98a9c0" : "#dce5f1";
+        ctx.beginPath();
+        ctx.moveTo(left - 4, position);
+        ctx.lineTo(right, position);
+        ctx.stroke();
+        ctx.fillText(value, left - 8, position);
+      }
+
+      ctx.strokeStyle = "#a7b6ca";
+      ctx.strokeRect(left, top, right - left, bottom - top);
+      ctx.font = "600 11px system-ui";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(horizontal.label, (left + right) / 2, bottom + 30);
+      ctx.save();
+      ctx.translate(10, (top + bottom) / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.fillText(vertical.label, 0, 0);
+      ctx.restore();
+      return { x, y };
+    }
+
+    function gridTicks(min, max, step) {
+      const ticks = [];
+      for (let index = Math.ceil(min / step); index <= Math.floor(max / step); index++) {
+        ticks.push(index * step);
+      }
+      return ticks;
+    }
+
+    function renderMap() {
+      if (typeof Path2D === "undefined") return;
+      const height = Math.min(404, Math.max(310, Math.round(mapCanvas.clientWidth * .9)));
+      const surface = prepareCanvas(mapCanvas, height);
+      if (!surface) return;
+      const { ctx, width } = surface;
+      const frame = { left: 44, right: width - 12, top: 12, bottom: height - 42 };
+
+      // Equal scales on both axes keep the corner circular at any window size.
+      const scale = Math.min((frame.right - frame.left) / 60, (frame.bottom - frame.top) / 60);
+      const originX = (frame.left + frame.right) / 2 + 5 * scale;
+      const originY = (frame.top + frame.bottom) / 2 + 5 * scale;
+      const minX = (frame.left - originX) / scale;
+      const maxX = (frame.right - originX) / scale;
+      const minY = (originY - frame.bottom) / scale;
+      const maxY = (originY - frame.top) / scale;
+      const tickStep = scale * 5 >= 24 ? 5 : 10;
+      const { straightLength: length, innerRadius: inner, outerRadius: outer } = track;
+
+      ctx.fillStyle = "#eef3fa";
+      ctx.fillRect(frame.left, frame.top, frame.right - frame.left, frame.bottom - frame.top);
+      const { x: px, y: py } = drawAxes(ctx, frame, {
+        min: minX, max: maxX, ticks: gridTicks(minX, maxX, tickStep), label: "x (m)", origin: true,
+      }, {
+        min: minY, max: maxY, ticks: gridTicks(minY, maxY, tickStep), label: "y (m)", origin: true,
+      });
+
+      const road = new Path2D();
+      road.moveTo(px(-length), py(-outer));
+      road.lineTo(px(0), py(-outer));
+      road.arc(px(0), py(0), outer * scale, Math.PI / 2, 0, true);
+      road.lineTo(px(outer), py(length));
+      road.lineTo(px(inner), py(length));
+      road.lineTo(px(inner), py(0));
+      road.arc(px(0), py(0), inner * scale, 0, Math.PI / 2);
+      road.lineTo(px(-length), py(-inner));
+      road.closePath();
+      ctx.fillStyle = "#fff";
+      ctx.fill(road);
+      ctx.strokeStyle = "#788aa3";
+      ctx.lineWidth = 1.5;
+      ctx.stroke(road);
+
+      if (displayedCurve) {
+        ctx.beginPath();
+        for (let i = 0; i <= 240; i++) {
+          const { x, y } = position(displayedCurve, i / 240);
+          if (i === 0) ctx.moveTo(px(x), py(y));
+          else ctx.lineTo(px(x), py(y));
+        }
+        ctx.strokeStyle = failedPoint ? "#b33e34" : "#164cbe";
+        ctx.lineWidth = 2.8;
+        ctx.stroke();
+        const marker = (point, color, radius) => {
+          ctx.beginPath();
+          ctx.arc(px(point.x), py(point.y), radius, 0, 2 * Math.PI);
+          ctx.fillStyle = color;
+          ctx.fill();
+        };
+        marker(position(displayedCurve, 0), "#164cbe", 3.5);
+        marker(position(displayedCurve, 1), "#164cbe", 3.5);
+        if (failedPoint) marker(failedPoint, "#b33e34", 5);
+      }
+
+      ctx.fillStyle = "#334967";
+      ctx.font = "600 12px system-ui";
+      ctx.textBaseline = "alphabetic";
+      ctx.textAlign = "left";
+      ctx.fillText("Start", px(-length), py(-outer) + 17);
+      ctx.textAlign = "center";
+      ctx.fillText("Finish", px((inner + outer) / 2), py(length) - 7);
+    }
+
+    function positiveAxis(upper, label) {
+      const targetStep = upper / 4;
+      const magnitude = 10 ** Math.floor(Math.log10(targetStep));
+      const step = [1, 2, 2.5, 5, 10].map(value => value * magnitude).find(value => value >= targetStep);
+      const max = Math.ceil(upper / step) * step;
+      return { min: 0, max, ticks: gridTicks(0, max, step), label };
+    }
+
+    function drawSeries(ctx, axes, points, xKey, yKey, colour, dashed = false) {
+      ctx.strokeStyle = colour;
+      ctx.lineWidth = dashed ? 2 : 2.4;
+      ctx.setLineDash(dashed ? [6, 4] : []);
+      ctx.beginPath();
+      let connected = false;
+      for (const point of points) {
+        if (!Number.isFinite(point[yKey])) {
+          connected = false;
+          continue;
+        }
+        const x = axes.x(point[xKey]);
+        const y = axes.y(point[yKey]);
+        if (connected) ctx.lineTo(x, y);
+        else ctx.moveTo(x, y);
+        connected = true;
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+      if (dashed) return;
+
+      ctx.fillStyle = "#fff";
+      for (let i = 0; i < points.length; i += 5) {
+        const point = points[i];
+        ctx.beginPath();
+        ctx.arc(axes.x(point[xKey]), axes.y(point[yKey]), 3, 0, 2 * Math.PI);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+
+    function drawProfile(canvas, horizontal, vertical, xKey, yKey, colour, showLimit = false) {
+      const surface = prepareCanvas(canvas, 245);
+      if (!surface) return;
+      const { ctx, width, height } = surface;
+      const frame = { left: 50, right: width - 15, top: 12, bottom: height - 42 };
+      const axes = drawAxes(ctx, frame, horizontal, vertical);
+      ctx.save();
+      // Leave space for endpoint markers while keeping data off the tick labels.
+      ctx.beginPath();
+      ctx.rect(frame.left - 4, frame.top, frame.right - frame.left + 8, frame.bottom - frame.top + 4);
+      ctx.clip();
+      if (showLimit) drawSeries(ctx, axes, displayedPoints, xKey, "cap", "#627289", true);
+      drawSeries(ctx, axes, displayedPoints, xKey, yKey, colour);
+      ctx.restore();
+    }
+
+    function renderProfiles() {
+      const hasDistance = displayedPoints !== null;
+      const hasSpeed = hasDistance && displayedPoints[0].speed !== undefined;
+      arcCanvas.hidden = !hasDistance;
+      arcEmpty.hidden = hasDistance;
+      speedCanvas.hidden = !hasSpeed;
+      speedLegend.hidden = !hasSpeed;
+      speedNote.hidden = hasSpeed;
+
+      if (!hasDistance) {
+        speedNote.textContent = "Calculate a line to see its speed profile.";
+        return;
+      }
+
+      const distance = displayedPoints[timeIntervals].distance;
+      const parameterAxis = { min: 0, max: 1, ticks: [0, .25, .5, .75, 1], label: "Bézier parameter u" };
+      drawProfile(arcCanvas, parameterAxis, positiveAxis(distance, "Arc length s (m)"), "u", "distance", "#174cbf");
+
+      if (!hasSpeed) {
+        speedNote.textContent = "A feasible line is required to plot a speed profile.";
+        return;
+      }
+
+      const peakSpeed = Math.max(...displayedPoints.map(point => point.speed));
+      const finiteCaps = displayedPoints.map(point => point.cap).filter(Number.isFinite);
+      // Keep very large limits near zero curvature from flattening the modelled-speed graph.
+      const speedTop = Math.max(peakSpeed * 1.1, Math.min(Math.max(...finiteCaps), peakSpeed * 2));
+      const speedAxis = positiveAxis(speedTop, "Speed (m/s)");
+      drawProfile(speedCanvas, positiveAxis(distance, "Cumulative distance s (m)"), speedAxis, "distance", "speed", "#08796d", true);
+
+      const notes = [];
+      if (finiteCaps.some(cap => cap > speedAxis.max)) notes.push("Some curvature limits extend above the plotted range.");
+      if (finiteCaps.length < displayedPoints.length) notes.push("Gaps in the dashed line indicate zero curvature and no finite speed limit.");
+      speedNote.textContent = notes.join(" ");
+      speedNote.hidden = notes.length === 0;
+    }
+
+    function renderVisuals() {
+      renderMap();
+      renderProfiles();
+    }
+
+    function showStatus(message, state) {
+      status.textContent = message;
+      status.dataset.state = state;
+    }
+
+    function clearResults() {
+      timeOutput.textContent = "—";
+      delete timeOutput.dataset.state;
+      lengthOutput.textContent = "—";
+      rows.replaceChildren();
+      data.hidden = true;
+      analysis.hidden = true;
+      displayedPoints = null;
+    }
+
+    function showNoValidTime(message) {
+      timeOutput.textContent = "No valid time";
+      timeOutput.dataset.state = "unavailable";
+      showStatus(message, "fail");
+    }
+
+    function showTable(points) {
+      const tableRows = document.createDocumentFragment();
+      const format = (value, digits) => value === Infinity ? "∞" : value?.toFixed(digits) ?? "—";
+      points.forEach((point, index) => {
+        const row = document.createElement("tr");
+        const values = [
+          index, format(point.u, 2), format(point.x, 4), format(point.y, 4),
+          format(point.distance, 5), format(point.ds, 5), format(point.kappa, 6),
+          format(point.cap, 4), format(point.brakingCap, 4), format(point.speed, 4), format(point.dt, 6),
+        ];
+        for (const value of values) {
+          const cell = document.createElement("td");
+          cell.textContent = value;
+          row.append(cell);
+        }
+        tableRows.append(row);
+      });
+      rows.replaceChildren(tableRows);
+      data.hidden = false;
+    }
+
+    const lineMetrics = [
+      ["averageSpeed", "Average speed", "m/s", 3],
+      ["peakKappa", "Peak curvature κ", "m⁻¹", 6],
+      ["peakU", "u at peak curvature", "", 6],
+      ["peakDistance", "d at peak curvature", "m", 3],
+      ["peakCap", "Curvature speed limit at peak", "m/s", 3],
+      ["speedAtPeak", "Interpolated speed at peak", "m/s", 3],
+      ["afterPeak", "Distance remaining after peak", "m", 3],
+      ["cornerExitSpeed", "Corner-exit speed", "m/s", 3],
+      ["finishSpeed", "Finish speed", "m/s", 3],
+      ["startLimit", "Maximum feasible start speed", "m/s", 3],
+      ["approachTime", "Approach time", "s", 4],
+      ["cornerTime", "Corner time", "s", 4],
+      ["exitTime", "Exit-straight time", "s", 4],
+    ];
+    const totalMetrics = [["time", "Total time", "s", 4], ["distance", "Line length", "m", 3]];
+
+    function formatted(value, digits) {
+      if (value === Infinity) return "∞";
+      return typeof value === "number" ? value.toFixed(digits) : value ?? "—";
+    }
+
+    function renderMetrics(container, metrics, values) {
+      const items = document.createDocumentFragment();
+      for (const [key, label, unit, digits] of metrics) {
+        const item = document.createElement("div");
+        const title = document.createElement("dt");
+        const value = document.createElement("dd");
+        title.textContent = label;
+        value.textContent = formatted(values[key], digits);
+        if (Number.isFinite(values[key]) && unit) value.textContent += ` ${unit}`;
+        if (values[key] === undefined) value.dataset.state = "unavailable";
+        item.append(title, value);
+        items.append(item);
+      }
+      container.replaceChildren(items);
+    }
+
+    function runCalculation() {
+      clearResults();
+      const inputs = Object.fromEntries(new FormData(form));
+      const parameters = Object.fromEntries(Object.entries(inputs).map(([key, value]) => [key, Number(value)]));
+      const { curve, points, failedPoint: boundaryFailure, reason, stats } = evaluateLine(parameters);
+      displayedCurve = curve;
+      displayedPoints = points;
+      lengthOutput.textContent = stats.distance.toFixed(3) + " m";
+      failedPoint = boundaryFailure;
+      renderMetrics(analysisMetrics, lineMetrics, stats);
+      analysis.hidden = false;
+      const sampled = points.reduce((peak, point) => (point.kappa ?? -1) > (peak.kappa ?? -1) ? point : peak);
+      sampledPeak.hidden = sampled.kappa === undefined;
+      if (!sampledPeak.hidden) {
+        const limit = Number.isFinite(sampled.cap) ? `${formatted(sampled.cap, 3)} m/s` : "∞";
+        sampledPeak.textContent = `Peak among the 51 timing samples: ${formatted(sampled.kappa, 6)} m⁻¹ at u = ${formatted(sampled.u, 2)}, d = ${formatted(sampled.distance, 3)} m (speed limit ${limit}).`;
+      }
+
+      if (failedPoint) {
+        const { u, x, y } = failedPoint;
+        showNoValidTime(
+          `Boundary check failed at u = ${u.toFixed(3)}. The point (${x.toFixed(3)}, ${y.toFixed(3)}) m is outside the track.`,
+        );
+        return;
+      }
+      if (reason === "Forward progress") {
+        showNoValidTime("The line fails the forward-progress condition.");
+        return;
+      }
+
+      if (reason === "Start speed") {
+        showNoValidTime(
+          `Boundary check passed. The maximum feasible start speed is ${(3.6 * stats.startLimit).toFixed(3)} km/h. This line is infeasible at 150 km/h.`,
+        );
+        return;
+      }
+
+      showStatus("Boundary check passed at all 1,001 samples.", "pass");
+      timeOutput.textContent = stats.time.toFixed(4) + " s";
+      showTable(points);
+    }
+
+    form.addEventListener("submit", event => {
+      event.preventDefault();
+      runCalculation();
+      renderVisuals();
+    });
+
+    form.addEventListener("input", () => {
+      clearResults();
+      displayedCurve = null;
+      failedPoint = null;
+      renderVisuals();
+      showStatus("Calculate to evaluate the new inputs.", "ready");
+    });
+
+    const singleView = document.querySelector("#single-view");
+    const batchView = document.querySelector("#batch-view");
+    const singleTab = document.querySelector("#single-tab");
+    const batchTab = document.querySelector("#batch-tab");
+
+    function showView(batch) {
+      singleView.hidden = batch;
+      batchView.hidden = !batch;
+      singleTab.setAttribute("aria-pressed", String(!batch));
+      batchTab.setAttribute("aria-pressed", String(batch));
+      if (!batch) renderVisuals();
+    }
+
+    singleTab.addEventListener("click", () => showView(false));
+    batchTab.addEventListener("click", () => showView(true));
+    document.querySelector(".view-nav").hidden = false;
+
+    const batchForm = document.querySelector("#batch-form");
+    const batchMode = document.querySelector("#batch-mode");
+    const rangeNote = document.querySelector("#batch-range-note");
+    const symmetricRanges = document.querySelector("#symmetric-ranges");
+    const asymmetricRanges = document.querySelector("#asymmetric-ranges");
+    const runBatch = document.querySelector("#run-batch");
+    const stopBatch = document.querySelector("#stop-batch");
+    const batchStatus = document.querySelector("#batch-status");
+    const batchProgress = document.querySelector("#batch-progress");
+    const batchFilter = document.querySelector("#batch-filter");
+    const batchSort = document.querySelector("#batch-sort");
+    const batchRows = document.querySelector("#batch-rows");
+    const batchScroll = document.querySelector("#batch-scroll");
+    const batchPrev = document.querySelector("#batch-prev");
+    const batchNext = document.querySelector("#batch-next");
+    const batchPage = document.querySelector("#batch-page");
+    const batchSummary = document.querySelector("#batch-summary");
+    const batchComparison = document.querySelector("#batch-comparison");
+    const batchResults = document.querySelector("#batch-results");
+    const batchSummaryPanel = document.querySelector("#batch-summary-panel");
+    const pageSize = 100;
+    const maxBatchRows = 500000;
+    const parameterMetrics = [["e", "e", "m", 6], ["f", "f", "m", 6], ["h1", "h₁", "m", 6], ["h2", "h₂", "m", 6]];
+    const batchColumns = [
+      ["order", "Trial", "", 0], ["reason", "Status"], ...parameterMetrics, ...totalMetrics, ...lineMetrics,
+      ["boundaryFailureU", "First failed boundary sample u", "", 3],
+    ];
+    const countText = number => number.toLocaleString("en-CA");
+    let trials = [];
+    let tableTrials = [];
+    let page = 0;
+    let activeRun = null;
+
+    function addRange(group, key, label, min, max, start, end) {
+      const row = document.createElement("div");
+      row.className = "range-row";
+      const name = document.createElement("strong");
+      name.textContent = label;
+      row.append(name);
+      for (const [field, defaultValue, lower, upper] of [
+        ["Minimum", start, min, max], ["Maximum", end, min, max], ["Step", .25, 0, undefined],
+      ]) {
+        const input = document.createElement("input");
+        input.type = "number";
+        input.name = `${key}-${field}`;
+        input.min = lower;
+        if (upper !== undefined) input.max = upper;
+        input.step = "any";
+        input.required = true;
+        input.value = defaultValue;
+        input.setAttribute("aria-label", `${label} ${field.toLowerCase()} in metres`);
+        const wrapper = document.createElement("label");
+        wrapper.textContent = `${field} (m)`;
+        wrapper.append(input);
+        row.append(wrapper);
+      }
+      group.append(row);
+    }
+
+    addRange(symmetricRanges, "position", "e = f", 5, 17, 5, 17);
+    addRange(symmetricRanges, "control", "h₁ = h₂", 20, 60, 20, 60);
+    addRange(asymmetricRanges, "e", "e · Starting position", 5, 17, 15, 17);
+    addRange(asymmetricRanges, "f", "f · Finishing position", 5, 17, 15, 17);
+    addRange(asymmetricRanges, "h1", "h₁ · Start control", 20, 60, 24, 32);
+    addRange(asymmetricRanges, "h2", "h₂ · Finish control", 20, 60, 24, 32);
+
+    function readRange(key, label) {
+      const min = batchForm.elements.namedItem(`${key}-Minimum`).valueAsNumber;
+      const max = batchForm.elements.namedItem(`${key}-Maximum`).valueAsNumber;
+      const step = batchForm.elements.namedItem(`${key}-Step`).valueAsNumber;
+      if (![min, max, step].every(Number.isFinite) || max < min || step <= 0) {
+        throw new Error(`${label} needs a minimum at or below its maximum and a positive step.`);
+      }
+      const span = (max - min) / step;
+      const nearest = Math.round(span);
+      const count = 1 + (Math.abs(span - nearest) <= 8 * Number.EPSILON * Math.max(1, span) ? nearest : Math.floor(span));
+      const valueAt = index => Number((min + index * step).toPrecision(15));
+      if (!Number.isSafeInteger(count) || (count > 1 && (valueAt(1) <= valueAt(0) || valueAt(count - 1) <= valueAt(count - 2)))) {
+        throw new Error(`${label} needs a larger step.`);
+      }
+      return { count, valueAt };
+    }
+
+    function sharedValues(first, second) {
+      let count = 0;
+      let i = 0;
+      let j = 0;
+      while (i < first.count && j < second.count) {
+        const left = first.valueAt(i);
+        const right = second.valueAt(j);
+        if (left === right) count++;
+        if (left <= right) i++;
+        if (left >= right) j++;
+      }
+      return count;
+    }
+
+    function batchPlan() {
+      const symmetric = batchMode.value === "symmetric";
+      const ranges = symmetric
+        ? [readRange("position", "Position"), readRange("control", "Control length")]
+        : [readRange("e", "Starting position"), readRange("f", "Finishing position"), readRange("h1", "Start control"), readRange("h2", "Finish control")];
+      const combinations = ranges.reduce((total, range) => total * range.count, 1);
+      // Limit the grid this standalone page keeps in memory and exports as CSV.
+      if (combinations > maxBatchRows) {
+        throw new Error(`This grid has ${countText(combinations)} combinations. Use narrower ranges or larger steps to stay within ${countText(maxBatchRows)} combinations per run.`);
+      }
+      const excluded = symmetric ? 0 : sharedValues(ranges[0], ranges[1]) * sharedValues(ranges[2], ranges[3]);
+      return { symmetric, ranges, count: combinations - excluded };
+    }
+
+    function* batchParameters({ symmetric, ranges }) {
+      const [first, second, third, fourth] = ranges;
+      for (let i = 0; i < first.count; i++) {
+        const e = first.valueAt(i);
+        for (let j = 0; j < second.count; j++) {
+          const value = second.valueAt(j);
+          if (symmetric) {
+            yield { e, f: e, h1: value, h2: value };
+            continue;
+          }
+          for (let k = 0; k < third.count; k++) {
+            const h1 = third.valueAt(k);
+            for (let l = 0; l < fourth.count; l++) {
+              const h2 = fourth.valueAt(l);
+              if (e !== value || h1 !== h2) yield { e, f: value, h1, h2 };
+            }
+          }
+        }
+      }
+    }
+
+    function updateBatchMode() {
+      const symmetric = batchMode.value === "symmetric";
+      symmetricRanges.hidden = symmetricRanges.disabled = !symmetric;
+      asymmetricRanges.hidden = asymmetricRanges.disabled = symmetric;
+      rangeNote.textContent = symmetric
+        ? "Symmetrical lines use e = f and h₁ = h₂."
+        : "Asymmetrical lines exclude combinations where both e = f and h₁ = h₂. Mirrored lines are tested separately.";
+      previewBatch();
+    }
+
+    function previewBatch() {
+      if (activeRun) return;
+      const previous = trials.length ? " The results below are from your last run." : "";
+      try {
+        const count = batchPlan().count;
+        batchStatus.textContent = count ? `${countText(count)} lines to test.${previous}` : `No asymmetrical lines in these ranges.${previous}`;
+        batchStatus.dataset.state = count ? "ready" : "fail";
+      } catch (error) {
+        batchStatus.textContent = error.message + previous;
+        batchStatus.dataset.state = "fail";
+      }
+    }
+
+    function inspectTrial(trial) {
+      for (const [key] of parameterMetrics) form.elements.namedItem(key).value = trial[key];
+      showView(false);
+      runCalculation();
+      renderVisuals();
+      singleTab.focus();
+      singleTab.scrollIntoView({ block: "nearest" });
+    }
+
+    function renderBatchSummary(run) {
+      const { fastest, shortest, feasible } = run;
+      batchSummary.replaceChildren();
+      batchComparison.textContent = fastest
+        ? `${countText(feasible)} feasible · ${countText(trials.length - feasible)} rejected. ` + (fastest === shortest
+          ? "The same tested line was fastest and shortest."
+          : `The fastest line saves ${(shortest.time - fastest.time).toFixed(4)} s. The shortest line saves ${(fastest.distance - shortest.distance).toFixed(3)} m.`)
+        : `No feasible lines among ${countText(trials.length)} tested.`;
+      for (const [name, trial] of [["Fastest feasible line", fastest], ["Shortest feasible line", shortest]]) {
+        if (!trial) continue;
+        const card = document.createElement("article");
+        card.className = "result-card";
+        const title = document.createElement("h3");
+        title.textContent = `${name} · Trial ${countText(trial.order)}`;
+        const params = document.createElement("p");
+        params.className = "chart-note";
+        params.textContent = parameterMetrics.map(([key, label]) => `${label} = ${trial[key]} m`).join(" · ");
+        const metrics = document.createElement("dl");
+        metrics.className = "metrics";
+        renderMetrics(metrics, [...totalMetrics, ...lineMetrics], trial);
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "secondary";
+        button.textContent = "Open in single-line view";
+        button.addEventListener("click", () => inspectTrial(trial));
+        card.append(title, params, metrics, button);
+        batchSummary.append(card);
+      }
+      batchSummaryPanel.hidden = false;
+    }
+
+    function columnLabel([, label, unit]) {
+      return unit ? `${label} (${unit})` : label;
+    }
+
+    function batchValue(trial, key) {
+      const value = trial[key];
+      return key === "reason" && value !== "Feasible" ? `Rejected (${value})` : value;
+    }
+
+    function renderBatchHeader() {
+      const row = document.createElement("tr");
+      for (const label of [...batchColumns.map(columnLabel), "Inspect"]) {
+        const cell = document.createElement("th");
+        cell.scope = "col";
+        cell.textContent = label;
+        row.append(cell);
+      }
+      document.querySelector("#batch-head").append(row);
+    }
+
+    function renderBatchPage() {
+      const start = page * pageSize;
+      const end = Math.min(start + pageSize, tableTrials.length);
+      const fragment = document.createDocumentFragment();
+      for (const trial of tableTrials.slice(start, end)) {
+        const row = document.createElement("tr");
+        for (const [key, , , digits] of batchColumns) {
+          const cell = document.createElement("td");
+          const value = batchValue(trial, key);
+          cell.textContent = parameterMetrics.some(([parameter]) => parameter === key) ? value : formatted(value, digits);
+          row.append(cell);
+        }
+        const cell = document.createElement("td");
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "secondary row-action";
+        button.textContent = "Open";
+        button.setAttribute("aria-label", `Open trial ${trial.order} in single-line view`);
+        button.addEventListener("click", () => inspectTrial(trial));
+        cell.append(button);
+        row.append(cell);
+        fragment.append(row);
+      }
+      batchRows.replaceChildren(fragment);
+      batchScroll.scrollTop = 0;
+      batchPrev.disabled = start === 0;
+      batchNext.disabled = end === tableTrials.length;
+      batchPage.textContent = end ? `${countText(start + 1)}–${countText(end)} of ${countText(tableTrials.length)}` : "No matching rows";
+    }
+
+    function updateBatchTable() {
+      const filter = batchFilter.value;
+      const sort = batchSort.value;
+      tableTrials = filter === "all" ? trials : trials.filter(trial => (trial.reason === "Feasible") === (filter === "feasible"));
+      if (sort !== "order") {
+        const ascending = sort === "time" || sort === "distance";
+        const key = trial => trial[sort] === undefined ? Infinity : ascending ? trial[sort] : -trial[sort];
+        tableTrials = [...tableTrials].sort((a, b) => (key(a) - key(b)) || a.order - b.order);
+      }
+      page = 0;
+      renderBatchPage();
+    }
+
+    function exportBatch() {
+      const chunks = [batchColumns.map(columnLabel).join(",") + "\r\n"];
+      for (let i = 0; i < trials.length; i += 1000) {
+        chunks.push(trials.slice(i, i + 1000).map(trial => batchColumns.map(([key]) => {
+          const value = batchValue(trial, key);
+          if (value === Infinity) return "Infinity";
+          return typeof value === "number" ? Number(value.toPrecision(14)) : value ?? "";
+        }).join(",")).join("\r\n") + "\r\n");
+      }
+      const url = URL.createObjectURL(new Blob(["\uFEFF", ...chunks], { type: "text/csv;charset=utf-8" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "racing-line-batch.csv";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function completeBatch(run, stopped) {
+      activeRun = null;
+      batchMode.disabled = runBatch.disabled = false;
+      symmetricRanges.disabled = !run.plan.symmetric;
+      asymmetricRanges.disabled = run.plan.symmetric;
+      stopBatch.hidden = batchProgress.hidden = true;
+      batchStatus.textContent = stopped
+        ? `Stopped after testing ${countText(trials.length)} of ${countText(run.plan.count)} lines. The summary covers the lines tested so far.`
+        : `Finished testing ${countText(trials.length)} lines.`;
+      batchStatus.dataset.state = run.feasible ? "pass" : "ready";
+      renderBatchSummary(run);
+      updateBatchTable();
+      batchResults.hidden = trials.length === 0;
+    }
+
+    function processBatch(run) {
+      if (run !== activeRun) return;
+      if (run.stopped) {
+        completeBatch(run, true);
+        return;
+      }
+      const deadline = performance.now() + 22;
+      do {
+        const next = run.iterator.next();
+        if (next.done) {
+          completeBatch(run, false);
+          return;
+        }
+        const { reason, stats } = evaluateLine(next.value);
+        const trial = { order: trials.length + 1, reason, ...next.value, ...stats };
+        trials.push(trial);
+        if (reason === "Feasible") {
+          run.feasible++;
+          if (!run.fastest || trial.time < run.fastest.time || (trial.time === run.fastest.time && trial.distance < run.fastest.distance)) run.fastest = trial;
+          if (!run.shortest || trial.distance < run.shortest.distance || (trial.distance === run.shortest.distance && trial.time < run.shortest.time)) run.shortest = trial;
+        }
+      } while (performance.now() < deadline);
+      batchProgress.value = trials.length;
+      if (performance.now() - run.lastUpdate > 250) {
+        run.lastUpdate = performance.now();
+        batchStatus.textContent = `Tested ${countText(trials.length)} of ${countText(run.plan.count)} lines.`;
+      }
+      setTimeout(() => processBatch(run), 0);
+    }
+
+    batchForm.addEventListener("submit", event => {
+      event.preventDefault();
+      if (activeRun) return;
+      let plan;
+      try {
+        plan = batchPlan();
+      } catch (error) {
+        previewBatch();
+        return;
+      }
+      if (plan.count === 0) return;
+      trials = [];
+      tableTrials = [];
+      batchRows.replaceChildren();
+      batchSummary.replaceChildren();
+      batchSummaryPanel.hidden = batchResults.hidden = true;
+      batchMode.disabled = runBatch.disabled = symmetricRanges.disabled = asymmetricRanges.disabled = true;
+      stopBatch.hidden = batchProgress.hidden = false;
+      batchProgress.max = plan.count;
+      batchProgress.value = 0;
+      batchStatus.dataset.state = "ready";
+      batchStatus.textContent = `Testing ${countText(plan.count)} lines…`;
+      const run = { plan, iterator: batchParameters(plan), feasible: 0, lastUpdate: performance.now() };
+      activeRun = run;
+      setTimeout(() => processBatch(run), 0);
+    });
+    stopBatch.addEventListener("click", () => { if (activeRun) activeRun.stopped = true; });
+    batchMode.addEventListener("change", updateBatchMode);
+    batchForm.addEventListener("input", previewBatch);
+    batchFilter.addEventListener("change", updateBatchTable);
+    batchSort.addEventListener("change", updateBatchTable);
+    batchPrev.addEventListener("click", () => { page--; renderBatchPage(); });
+    batchNext.addEventListener("click", () => { page++; renderBatchPage(); });
+    document.querySelector("#batch-csv").addEventListener("click", exportBatch);
+    renderBatchHeader();
+    updateBatchMode();
+
+    document.querySelector("#calculate").disabled = false;
+    document.querySelector("#charts").hidden = false;
+    runCalculation();
+    renderVisuals();
+    if (typeof ResizeObserver !== "undefined") {
+      const observer = new ResizeObserver(renderVisuals);
+      for (const canvas of [mapCanvas, arcCanvas, speedCanvas]) observer.observe(canvas);
+    }
+  </script>
+</body>
+</html>
